@@ -69,23 +69,25 @@ def _get(path: str, params: dict | None = None) -> dict:
     params["api_key"] = TMDB_API_KEY
     try:
         resp = _session.get(f"{BASE_URL}{path}", params=params, timeout=20)
-    except requests.RequestException as exc:
+    except requests.RequestException:
+        # Request exceptions can contain the full URL, including the API key.
         raise TmdbError(
-            f"Network error after retries: {exc}\n\n"
-            "If this keeps happening, it's usually antivirus/firewall "
-            "software intercepting Python's connections. Try temporarily "
-            "disabling antivirus real-time protection to confirm, then add "
-            "a permanent exception for python.exe."
-        ) from exc
+            "Could not reach TMDB. Check your connection and try again."
+        ) from None
 
     if not resp.ok:
-        try:
-            message = resp.json().get("status_message", resp.reason)
-        except ValueError:
-            message = resp.reason
+        messages = {
+            401: "Check your TMDB key and restart REEL.",
+            404: "The requested item could not be found.",
+            429: "Too many requests. Please try again in a moment.",
+        }
+        message = messages.get(resp.status_code, "Please try again later.")
         raise TmdbError(f"TMDB error ({resp.status_code}): {message}")
 
-    return resp.json()
+    try:
+        return resp.json()
+    except ValueError:
+        raise TmdbError("TMDB returned an unreadable response. Try again later.") from None
 
 
 def get_genres() -> list[dict]:

@@ -36,6 +36,24 @@ python main.py
 3. **Open a poster** to see details, up to six related films and a trailer link when available. Trailers open in your browser.
 4. **Resize the window** to see the grid adjust. Choose **Load more** for the next page.
 
+## How REEL loads a film
+
+```mermaid
+flowchart TD
+    A[Search or browse] --> B[Background request]
+    B --> C[TMDB API]
+    C --> D[Results grid]
+    D --> E{Poster cached?}
+    E -->|Yes| F[Read from memory or disk]
+    E -->|No| G[Download and cache]
+    F --> H[Update on the UI thread]
+    G --> H
+```
+
+## Run the tests
+
+After installing the dependencies, run `python -m unittest -v`. The tests replace the HTTP session with a mock. They check search filters, details, missing artwork and safe error handling without using a real key or connecting to TMDB.
+
 ## Explore the code
 
 | Question | Where to look |

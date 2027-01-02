@@ -2,7 +2,9 @@
 
 **REEL** is a Python desktop app for finding a film to watch. Browse by language, genre and year, or search for a title. Open a poster to see the cast, watch a trailer or follow a recommendation.
 
-[Run locally](#run-locally) &nbsp; · &nbsp; [Try it](#try-it) &nbsp; · &nbsp; [Explore the code](#explore-the-code)
+[Try the browser preview](https://portfolio-2e1c.vercel.app/#reel) &nbsp; · &nbsp; [Run locally](#run-locally) &nbsp; · &nbsp; [Try it](#try-it) &nbsp; · &nbsp; [Explore the code](#explore-the-code)
+
+The browser preview matches genres in a sample catalogue. The desktop app uses TMDB for live search, film details and recommendations.
 
 ## Run locally
 
@@ -50,9 +52,17 @@ flowchart TD
     G --> H
 ```
 
+## When searches overlap
+
+Imagine searching for *Arrival* and then *Inception*. If *Arrival* returns last, the app should still display *Inception*. Each request gets an increasing number. The UI checks that number before applying either results or an error. Old requests can finish in the background without overwriting the current search.
+
+The page number advances only after a successful response. If loading page two fails, **Load more** retries page two. Changing a filter uses the current search field, so clearing it restores discovery.
+
 ## Run the tests
 
 After installing the dependencies, run `python -m unittest -v`. The tests replace the HTTP session with a mock. They check search filters, details, missing artwork and safe error handling without using a real key or connecting to TMDB.
+
+The [UI tests](test_ui_requests.py) run the request handlers with a simulated event queue. They finish searches in reverse order, retry failed pages and delay error callbacks until the exception handler has exited. The tests run without a display. To check the desktop interface manually, search for a title, clear the filters, then try loading another page.
 
 ## Explore the code
 

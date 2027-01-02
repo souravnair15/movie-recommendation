@@ -29,6 +29,8 @@ class MovieApp(ctk.CTk):
         self.query = ""
         self.filters = {"genre_id": "", "year": "", "language": "", "sort_by": "popularity.desc"}
         self._column_count = 6
+        self._request_id = 0
+        self._loading = False
 
         self._build_header()
         self._build_status_bar()
@@ -87,7 +89,7 @@ class MovieApp(ctk.CTk):
                 languages.sort(key=lambda l: l.get("english_name", ""))
                 self.after(0, lambda: self._on_lookup_loaded(genres, languages))
             except tmdb_api.TmdbError as exc:
-                self.after(0, lambda: self._show_status(str(exc), error=True))
+                self.after(0, lambda message=str(exc): self._show_status(message, error=True))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -101,6 +103,7 @@ class MovieApp(ctk.CTk):
 
     def _on_filters_changed(self, filters: dict):
         self.filters = filters
+        self.query = self.filter_bar.search_var.get().strip()
         self._fetch_movies(reset=True)
 
     def _on_search(self, query: str):
@@ -108,16 +111,25 @@ class MovieApp(ctk.CTk):
         self._fetch_movies(reset=True)
 
     def _load_next_page(self):
-        self.page += 1
+        if self._loading or self.page >= self.total_pages:
+            return
         self._fetch_movies(reset=False)
 
     def _fetch_movies(self, reset: bool):
+        # Advance on the UI thread. Even a callback already queued by a previous
+        # worker must check this number before touching the visible state.
+        self._request_id += 1
+        request_id = self._request_id
+        self._loading = True
         if reset:
-            self.page = 1
+            self.page = self.total_pages = 1
+            if self.results:
+                self.results = []
+                self._render_grid()
         self._show_status("Loading movies…")
         self.load_more_btn.pack_forget()
 
-        page = self.page
+        page = 1 if reset else self.page + 1
         query, filters = self.query, dict(self.filters)
 
         def worker():
@@ -130,11 +142,25 @@ class MovieApp(ctk.CTk):
                     sort_by=filters.get("sort_by", "popularity.desc"),
                     page=page,
                 )
-                self.after(0, lambda: self._on_movies_loaded(data, reset))
+                self.after(0, self._finish_request, request_id, page, data, None)
             except tmdb_api.TmdbError as exc:
-                self.after(0, lambda: self._show_status(str(exc), error=True))
+                self.after(0, self._finish_request, request_id, page, None, str(exc))
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _finish_request(self, request_id: int, page: int, data: dict | None, error: str | None):
+        if request_id != self._request_id:
+            return
+        self._loading = False
+        if error is not None:
+            self._show_status(error, error=True)
+            if page > 1:
+                self.load_more_btn.pack(pady=16)
+            return
+
+        # Commit the page only on success, so retries request the same page.
+        self.page = page
+        self._on_movies_loaded(data, reset=page == 1)
 
     def _on_movies_loaded(self, data: dict, reset: bool):
         new_results = data.get("results", [])

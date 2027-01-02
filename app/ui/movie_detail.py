@@ -33,12 +33,16 @@ class MovieDetailWindow(ctk.CTkToplevel):
             data = tmdb_api.get_movie_details(movie_id)
             self.after(0, lambda: self._render(data))
         except tmdb_api.TmdbError as exc:
-            self.after(0, lambda: self.status_label.configure(text=str(exc)))
+            self.after(0, self._show_error, str(exc))
+
+    def _show_error(self, message: str):
+        if self.winfo_exists():
+            self.status_label.configure(text=message)
 
     def _render(self, movie: dict):
-        self.status_label.destroy()
         if not self.winfo_exists():
             return
+        self.status_label.destroy()
 
         self.title(movie.get("title", "Movie details"))
 
